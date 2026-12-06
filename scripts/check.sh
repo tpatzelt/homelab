@@ -182,18 +182,25 @@ for path in glob.glob(os.path.join(work, "stacks", "*", "config.json")):
 # Caddy reaches an upstream only over a network both are on. Internal
 # services share caddy_network with it, internet-facing ones public_network.
 caddy_nets = nets.get("caddy", set())
-# The only containers allowed on both: Caddy routes to both sides, and
-# blackbox-exporter probes both. Anything else on both would bridge the
-# public sites back to the internal services.
-BOTH_ALLOWED = {"caddy", "blackbox-exporter"}
+# The only container allowed on both: Caddy routes to both sides. Anything
+# else on both would bridge the public sites back to the internal services.
+# (The probes are split for the same reason: blackbox-exporter is internal,
+# blackbox-public is on public_network only.)
+BOTH_ALLOWED = {"caddy"}
+
+# nightshift_network carries the Nightshift dashboard, which can spend money
+# and has no login of its own. Only these stacks-in-this-repo may join it.
+NIGHTSHIFT_ALLOWED = {"caddy", "blackbox-exporter"}
 
 # Containers Caddy proxies that are deployed from their own repository rather
 # than from a stack here. They still have to join caddy_network, but no
 # compose.yaml in this repo describes them, so name-matching cannot see them.
 # Keep the comment next to each one: an entry with no owner is how a typo
 # survives this check.
+# The second field is the network the container shares with Caddy; the
+# check fails if Caddy is not on it.
 EXTERNAL = {
-    "nightshift-web":  "NIGHTSHIFT dashboard, deployed from ~/nightshift",
+    "nightshift-web":  ("nightshift_network", "NIGHTSHIFT dashboard, deployed from ~/nightshift"),
 }
 
 fail = False
@@ -225,7 +232,13 @@ for line in open("compose/caddy/Caddyfile"):
             else:
                 print(f"    ok: {host} (host network: {', '.join(sorted(host_mode))})")
         elif host in EXTERNAL:
-            print(f"    ok: {host} (external — {EXTERNAL[host]})")
+            net, owner = EXTERNAL[host]
+            if net not in caddy_nets:
+                print(f"    FAIL: reverse_proxy -> {host}: external container on {net}, "
+                      f"which caddy does not join ({sorted(caddy_nets)})")
+                fail = True
+            else:
+                print(f"    ok: {host} (external on {net} — {owner})")
         elif host in proxied:
             print(f"    FAIL: reverse_proxy -> {host}: container runs with "
                   f"network_mode: {proxied[host]} and is not reachable by its own "
@@ -247,6 +260,10 @@ for name in sorted(nets):
     if {"caddy_network", "public_network"} <= nets[name] and name not in BOTH_ALLOWED:
         print(f"    FAIL: {name} is on both caddy_network and public_network; only "
               f"{sorted(BOTH_ALLOWED)} may bridge them")
+        fail = True
+    if "nightshift_network" in nets[name] and name not in NIGHTSHIFT_ALLOWED:
+        print(f"    FAIL: {name} is on nightshift_network; only "
+              f"{sorted(NIGHTSHIFT_ALLOWED)} may reach the Nightshift dashboard")
         fail = True
 
 sys.exit(1 if fail else 0)
@@ -281,12 +298,14 @@ for line in open("compose/caddy/Caddyfile"):
             break
         upstreams.setdefault(hostport(tok), tok)
 
-# Probe targets are the "service=url" items of the blackbox job.
+# Probe targets are the "service=url" items of the blackbox jobs (blackbox
+# for internal services, blackbox-public for the public side).
 text = open("compose/monitoring/prometheus/prometheus.yml").read()
-block = text.split("job_name: blackbox", 1)[1].split("relabel_configs:", 1)[0]
 probes = {}
-for m in re.finditer(r"^\s*-\s*([A-Za-z0-9_.-]+)=(\S+)\s*$", block, re.M):
-    probes[hostport(m.group(2))] = m.group(1)
+for chunk in text.split("job_name: blackbox")[1:]:
+    block = chunk.split("relabel_configs:", 1)[0]
+    for m in re.finditer(r"^\s*-\s*([A-Za-z0-9_.-]+)=(\S+)\s*$", block, re.M):
+        probes[hostport(m.group(2))] = m.group(1)
 
 if not probes:
     print("    FAIL: found no blackbox probe targets in prometheus.yml")
@@ -300,6 +319,35 @@ for hp, tok in sorted(upstreams.items()):
         print(f"    FAIL: reverse_proxy {tok} has no blackbox probe; add a "
               f"'<name>=http://{hp}/<health path>' line to the blackbox job in "
               f"compose/monitoring/prometheus/prometheus.yml")
+        fail = True
+sys.exit(1 if fail else 0)
+PY
+}
+
+# Every host Caddy routes must have a tile in homepage's services.yaml, so a
+# new service does not go missing from the dashboard. Matched on the host
+# name: `host foo.dev.{$DOMAIN}` in the Caddyfile against
+# `href: https://foo.dev.{{HOMEPAGE_VAR_DOMAIN}}` in the tiles.
+check_homepage_tiles() {
+  python3 - <<'PY'
+import re, sys
+caddy = open("compose/caddy/Caddyfile").read()
+hosts = re.findall(r"^\s*@\S+\s+host\s+(\S+)\.\{\$DOMAIN\}\s*$", caddy, re.M)
+tiles = open("compose/core/homepage/services.yaml").read()
+hrefs = set(re.findall(r"href:\s*https?://([^/\s]+)\.\{\{HOMEPAGE_VAR_DOMAIN\}\}", tiles))
+if not hosts:
+    print("    FAIL: found no host matchers in the Caddyfile")
+    sys.exit(1)
+# Homepage's own host needs no tile pointing at itself.
+SELF = {"home.dev"}
+fail = False
+for h in hosts:
+    if h in SELF:
+        continue
+    if h in hrefs:
+        print(f"    ok: {h}")
+    else:
+        print(f"    FAIL: Caddy routes {h} but compose/core/homepage/services.yaml has no tile for it")
         fail = True
 sys.exit(1 if fail else 0)
 PY
@@ -525,6 +573,7 @@ run_check "env completeness (compose vs example)" check_env_completeness
 run_check "caddy validate"                     check_caddy_validate
 run_check "caddyfile upstreams vs compose"     check_caddy_upstreams
 run_check "blackbox probe per caddy upstream"  check_probe_coverage
+run_check "homepage tile per caddy host"       check_homepage_tiles
 run_check "autorestic locations in sync"       check_autorestic_locations
 run_check "env example exists per stack"       check_env_examples_exist
 run_check "README service table coverage"      check_readme_table

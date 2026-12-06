@@ -104,18 +104,10 @@ scrape_configs:
           - ip-tracker=http://ip-tracker:8000
           - job-agent=http://job-agent:8765
           - nightshift=http://nightshift-web:8080/api/health
-      - labels: {stack: public}
-        targets:
-          - annabel-rene=http://annabel-rene-frontend:4321
-          - birthday-bash=http://birthday-bash:80
-          - pendel=http://pendel-web:8000/healthz
-          - bikes=http://bikes:8080/healthz
-          - reel-recipes=http://reel-recipes:8000/api/config
       - labels: {stack: infra}
         targets:
           - caddy=http://caddy:2020/metrics
           - crowdsec=http://crowdsec:8080/health
-          - cloudflared=http://cloudflared:2000/ready
           - grafana=http://grafana:3000/api/health
     relabel_configs:
       - source_labels: [__address__]
@@ -130,3 +122,37 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: blackbox-exporter:9115
+
+  # The public sites and cloudflared, probed by blackbox-public from
+  # public_network. Prometheus has no route to that network, so the scrape
+  # goes through Caddy's :2020 listener, which passes /blackbox-public/probe
+  # on to blackbox-public:9115/probe. Same labels as the blackbox job.
+  - job_name: blackbox-public
+    metrics_path: /blackbox-public/probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - labels: {stack: public}
+        targets:
+          - annabel-rene=http://annabel-rene-frontend:4321
+          - birthday-bash=http://birthday-bash:80
+          - pendel=http://pendel-web:8000/healthz
+          - bikes=http://bikes:8080/healthz
+          - reel-recipes=http://reel-recipes:8000/api/config
+      - labels: {stack: infra}
+        targets:
+          - cloudflared=http://cloudflared:2000/ready
+          - blackbox-public=http://blackbox-public:9115/-/healthy
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^=]+)=(.+)"
+        target_label: service
+        replacement: "$1"
+      - source_labels: [__address__]
+        regex: "([^=]+)=(.+)"
+        target_label: __param_target
+        replacement: "$2"
+      - source_labels: [service]
+        target_label: instance
+      - target_label: __address__
+        replacement: caddy:2020

@@ -36,9 +36,13 @@ services:
     # homeassistant runs with network_mode: host
     extra_hosts:
       - host.docker.internal:host-gateway
+    # nightshift_network: shared only with nightshift-web (deployed from
+    # ~/nightshift) and blackbox-exporter, so the dashboard is not reachable
+    # from the rest of caddy_network.
     networks:
       - caddy_network
       - public_network
+      - nightshift_network
 
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.2
@@ -68,3 +72,6 @@ networks:
   public_network:
     external: true
     name: public_network
+  nightshift_network:
+    external: true
+    name: nightshift_network

@@ -24,7 +24,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 'probe_success{job="blackbox"}'
+              expr: 'probe_success{job=~"blackbox|blackbox-public"}'
           - refId: C
             datasourceUid: __expr__
             model:
@@ -48,7 +48,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 'up{job!="blackbox"}'
+              expr: 'up{job!~"blackbox|blackbox-public"}'
           - refId: C
             datasourceUid: __expr__
             model:

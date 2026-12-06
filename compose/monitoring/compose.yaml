@@ -99,13 +99,34 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    # Needs caddy_network to reach the internal services it probes, and
-    # public_network for the public sites and cloudflared. Apart from Caddy
-    # it is the only container on both.
+    # Probes the internal services: caddy_network, plus nightshift_network for
+    # the Nightshift dashboard. The public sites are probed by blackbox-public,
+    # so nothing on public_network can ask this one to probe an internal
+    # address.
     networks:
       - caddy_network
-      - public_network
+      - nightshift_network
       - monitoring
+
+  blackbox-public:
+    image: prom/blackbox-exporter:v0.29.1
+    container_name: blackbox-public
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9115/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # Probes the public sites and cloudflared, and is on public_network only:
+    # a compromised public site that talks to it can probe nothing it could
+    # not reach anyway. Prometheus is not on public_network, so it scrapes this
+    # exporter through Caddy's :2020 listener (caddy:2020/blackbox-public/probe).
+    networks:
+      - public_network
 
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.60.6
@@ -165,5 +186,8 @@ networks:
   public_network:
     external: true
     name: public_network
+  nightshift_network:
+    external: true
+    name: nightshift_network
   monitoring:
     name: monitoring

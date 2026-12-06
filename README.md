@@ -46,7 +46,8 @@ public ones on `*.example.com` via a Cloudflare Tunnel.
 
 The last row is not a stack in this repo. NIGHTSHIFT lives in its own repository,
 deployed from `~/nightshift` with its own Compose project; its `web` container joins
-`caddy_network` so Caddy can reach it, and `scripts/check.sh` carries it in the
+`nightshift_network`, which only Caddy and blackbox-exporter share, so the rest of
+`caddy_network` cannot reach it. `scripts/check.sh` carries it in the
 `EXTERNAL` allowlist of its Caddyfile-upstream check. Reaching that dashboard means
 queueing charters — each one arms agent containers that spend real Claude quota
 against the repositories under `~/coding` — so it carries `basic_auth`
@@ -76,9 +77,11 @@ LAN-only `*.dev` wildcard, and it must not be given a cloudflared ingress rule.
 
 - **caddy_network** (external, create once): the internal services behind Caddy.
 - **public_network** (external, create once): cloudflared and the five public
-  sites. Only Caddy and blackbox-exporter are on both networks, so a
-  compromised public site can reach Caddy and the other public sites but no
-  internal service.
+  sites, plus `blackbox-public`, which probes them. Only Caddy is on both
+  networks, so a compromised public site can reach Caddy and the other public
+  sites but no internal service.
+- **nightshift_network** (external, create once): Caddy, blackbox-exporter and
+  the Nightshift dashboard, which has no login of its own.
 - **gluetun_network**: *arr services run with `network_mode: service:gluetun`,
   so all their traffic exits through the VPN. Caddy proxies to `gluetun:<port>`
   for them, not to their container names.
@@ -121,10 +124,11 @@ the tracked template to copy from.
      /opt/dockerdata/cloudflared/config.yml  # then edit with the real tunnel UUID + hostname
    ```
 
-3. **Create the two shared networks:**
+3. **Create the three shared networks:**
    ```bash
    docker network create caddy_network
    docker network create public_network
+   docker network create nightshift_network
    ```
 
 4. **Start stacks (order matters: caddy → core → the rest):**
