@@ -1,0 +1,30 @@
+# spotisync: watches Spotify playlists and downloads newly added tracks into
+# dj/<playlist name>/ (app: github.com/tpatzelt/spotisync; engine is sunnify,
+# audio comes from YouTube via yt-dlp). YouTube breaks old yt-dlp releases, so
+# the app repo's CI rebuilds the image weekly to keep yt-dlp current; a
+# periodic pull + recreate picks up a fresh yt-dlp:
+#   docker compose -f compose/spotisync/compose.yaml pull
+#   docker compose -f compose/spotisync/compose.yaml up -d
+# The UI has no auth and can trigger downloads, so it stays on the LAN-only
+# *.dev wildcard and must not get a cloudflared ingress rule.
+services:
+  spotisync:
+    # Rolling tag published by the app repo's CI. To roll back, pin sha-<short>.
+    image: ghcr.io/tpatzelt/spotisync:latest
+    container_name: spotisync
+    user: "${PUID}:${PGID}"
+    restart: unless-stopped
+    env_file: ./.env
+    environment:
+      MUSIC_DIR: /music
+      DATA_DIR: /data
+    volumes:
+      - /opt/dockerdata/spotisync:/data
+      - /mnt/storage/data/Media/musik/dj:/music
+    networks:
+      - caddy_network
+
+networks:
+  caddy_network:
+    external: true
+    name: caddy_network
