@@ -16,6 +16,14 @@ services:
       - "/opt/dockerdata/navidrome/data:/data"
       - "/mnt/storage/data/Media/musik/:/music/storage:ro"
       - "/mnt/storage/plexmedia/music/:/music/torrent:ro"
+      # The image declares VOLUME /music, which left an empty anonymous
+      # volume under the two library mounts. A tmpfs takes its place.
+      # Compose carries an anonymous volume over on recreate, so the switch
+      # needed `up -d -V` once (done 2026-12-06).
+      - type: tmpfs
+        target: /music
+        tmpfs:
+          size: 1m
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4533/ping"]
       interval: 30s

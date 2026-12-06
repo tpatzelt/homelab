@@ -124,7 +124,8 @@ recreate it, e.g. `ln -s ../../secrets/.caddy.env compose/caddy/.env`.
 
 ```bash
 docker network create caddy_network      # external nets must exist first
-docker network create public_network     # (the script also creates both if missing)
+docker network create public_network     # (the script also creates them if missing)
+docker network create nightshift_network
 ./scripts/restart-services.sh            # walks caddy -> core -> rest in order
 ```
 

@@ -40,6 +40,14 @@ http://:2020 {
 		rewrite * /metrics
 		reverse_proxy cloudflared:2000
 	}
+
+	# blackbox-public's probe endpoint, relayed for the same reason: it sits
+	# on public_network only. Only /probe is passed on; the query string
+	# (target, module) is kept.
+	handle /blackbox-public/probe {
+		uri strip_prefix /blackbox-public
+		reverse_proxy blackbox-public:9115
+	}
 }
 
 *.dev.{$DOMAIN} {

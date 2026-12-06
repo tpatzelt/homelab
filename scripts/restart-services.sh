@@ -82,7 +82,7 @@ for stack in "${ALL_STACKS[@]}"; do
 done
 STACKS=("${FIRST[@]}" "${REMAINING[@]}")
 
-for net in caddy_network public_network; do
+for net in caddy_network public_network nightshift_network; do
   if ! docker network inspect "$net" >/dev/null 2>&1; then
     echo "==> creating ${net}"
     docker network create "$net"
