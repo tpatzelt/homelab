@@ -29,6 +29,11 @@
         href: https://navidrome.dev.{{HOMEPAGE_VAR_DOMAIN}}
         description: Music
         siteMonitor: http://navidrome:4533/ping
+    - spotisync:
+        icon: spotify.png
+        href: https://spotisync.dev.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Spotify playlists -> DJ folder
+        siteMonitor: http://spotisync:8080/healthz
     - Immich:
         icon: immich.png
         href: https://immich.dev.{{HOMEPAGE_VAR_DOMAIN}}

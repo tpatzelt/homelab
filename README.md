@@ -29,6 +29,7 @@ public ones on `*.example.com` via a Cloudflare Tunnel.
 | **jellyfin** | Jellyfin | `jellyfin.dev.example.com` | Media server (LAN only — no tunnel, see below) |
 | **immich** | Immich | `immich.dev.example.com` | Photo/video backup |
 | **navidrome** | Navidrome | `navidrome.dev.example.com` | Music streaming (Subsonic API) |
+| **spotisync** | spotisync | `spotisync.dev.example.com` | Watches Spotify playlists, downloads new tracks into `dj/<playlist>/` ([app repo](https://github.com/tpatzelt/spotisync)) |
 | **filebrowser** | File Browser | `filebrowser.dev.example.com` | Web file manager for `/mnt/storage/data` |
 | **vaultwarden** | Vaultwarden | `vaultwarden.dev.example.com` | Password manager (Bitwarden-compatible) |
 | **utilities** | Karakeep | `karakeep.dev.example.com` | Bookmark manager (+ Meilisearch, Chrome) |
@@ -112,7 +113,7 @@ the tracked template to copy from.
 
 2. **Symlink them into the stacks** (repeat per stack; cloudflared needs none):
    ```bash
-   for d in annabel-rene arr birthday-bash caddy core filebrowser homeassistant immich isponsorblocktv jellyfin job-agent monitoring pendel bikes reel-recipes seerr utilities vaultwarden; do
+   for d in annabel-rene arr birthday-bash caddy core filebrowser homeassistant immich isponsorblocktv jellyfin job-agent monitoring pendel bikes reel-recipes seerr spotisync utilities vaultwarden; do
      ln -s "../../secrets/.$d.env" "compose/$d/.env"
    done
    ln -s ../../secrets/.navidrom.env compose/navidrome/.env   # filename typo is intentional
@@ -130,7 +131,7 @@ the tracked template to copy from.
    ```bash
    docker compose -f compose/caddy/compose.yaml up -d
    docker compose -f compose/core/compose.yaml up -d
-   for s in arr cloudflared homeassistant immich isponsorblocktv jellyfin job-agent monitoring navidrome filebrowser seerr vaultwarden utilities annabel-rene birthday-bash pendel bikes reel-recipes; do
+   for s in arr cloudflared homeassistant immich isponsorblocktv jellyfin job-agent monitoring navidrome filebrowser seerr vaultwarden utilities annabel-rene birthday-bash pendel bikes reel-recipes spotisync; do
      docker compose -f compose/$s/compose.yaml up -d
    done
    ```
