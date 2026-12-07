@@ -51,7 +51,7 @@ docker compose -f compose/<name>/compose.yaml config
   - Changing gluetun's environment means one `up -d` of the whole arr stack, then confirm the six apps answer and `scripts/vpn-egress-check.sh` passes.
 - **cloudflared** — the only way in from the internet (no forwarded ports). It proxies to `https://caddy:443` so tunnelled traffic passes CrowdSec. It has no `.env`.
 - **homeassistant** — `network_mode: host`, reached as `host.docker.internal:8123`. Its reverse-proxy trust lives in `/opt/dockerdata/homeassistant/.storage/http`, not YAML.
-- **immich**, **jellyfin**, **navidrome**, **filebrowser**, **seerr**, **vaultwarden**, **utilities**, **spotisync**, **job-agent** — internal stacks on `caddy_network`. filebrowser sees `Immich/` read-only. job-agent still runs as root until its image gains a user (job-application-agent PR #20; chown `/opt/dockerdata/job-agent` to 1000 first).
+- **immich**, **jellyfin**, **navidrome**, **filebrowser**, **seerr**, **vaultwarden**, **utilities**, **spotisync**, **job-agent** — internal stacks on `caddy_network`. filebrowser sees `photos/immich/` read-only. job-agent still runs as root until its image gains a user (job-application-agent PR #20; chown `/opt/dockerdata/job-agent` to 1000 first).
 - **annabel-rene**, **birthday-bash**, **pendel**, **bikes**, **reel-recipes** — the public sites, on `public_network` only. Do not recreate `bikes` casually: it rebuilds its site before it listens (up to half an hour offline).
 - **isponsorblocktv** — outbound only, no route or probe; paired by a one-off `run --rm isponsorblocktv --setup`.
 - Outside this repo: Nightshift (`~/nightshift`, its `/coding` mount masks `homelab/secrets`) and Hermes (`~/coding/hermes-agent`).
@@ -61,6 +61,7 @@ docker compose -f compose/<name>/compose.yaml config
 - Real env files are `secrets/*.env` (gitignored, mode 600). Each `compose/<name>/.env` is a symlink into `secrets/`; `secrets/*.env.example` are the tracked templates. A new stack needs both. The navidrome secret is `.navidrom.env` (keep the typo unless you repoint the symlink).
 - Compose interpolates `env_file` values: write every `$` in a secret as `$$` (bcrypt hashes). Check with `docker exec <ctr> printenv <VAR>`.
 - State lives in `/opt/dockerdata/<service>`, user data in `/mnt/storage`, backups on `/mnt/backup`.
+- `/mnt/storage/data` (the `my-data` backup location) holds only irreplaceable data; re-obtainable things (`media/`, `software/`) live beside it, not in it. Layout table in README.
 - **The backup system is frozen.** Do not change `autorestic/.autorestic.yml`, `autorestic/autorestic.sh`, the schedule or the backed-up paths. The checked-out tree is what root's cron runs on Thursday 03:00 UTC. An empty, unmounted `/mnt/backup` between runs is normal.
 - The backup's `docker-data` hook stops every container except Pi-hole and restarts them by name, so a renamed container needs care.
 

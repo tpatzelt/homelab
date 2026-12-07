@@ -94,7 +94,22 @@ LAN-only `*.dev` wildcard, and it must not be given a cloudflared ingress rule.
   CrowdSec, the security headers, and the access log. Jellyfin is deliberately
   not tunnelled — Cloudflare's ToS forbids video streaming over the free CDN.
 - All persistent state lives under `/opt/dockerdata/<service>`; media/user data
-  under `/mnt/storage`.
+  under `/mnt/storage`, where the top-level folder decides the backup policy:
+
+  | Path | Contents | Backed up |
+  |---|---|---|
+  | `data/documents/` | personal and work documents, `secrets/` | yes |
+  | `data/photos/immich/` | Immich library (app-managed) | yes |
+  | `data/photos/archive/` | pre-Immich photos and phone dumps; Immich external library (`/external/archive`, ro) | yes |
+  | `data/music/`, `data/audiobooks/`, `data/videos/` | own music (Navidrome, spotisync `dj/`), audio plays, home videos | yes |
+  | `data/archive/` | old zips, repos, misc dumps | yes |
+  | `media/` | Jellyfin/*arr library and downloads (hardlinked) | no, re-obtainable |
+  | `software/` | games, ISOs/installers, ML models | no, re-obtainable |
+  | `backups/` | other machines' backups (popbook) | no |
+  | `claude-work/` | scratch / one-off work | no |
+
+  Put new things where their backup policy belongs: anything irreplaceable
+  goes under `data/`, anything that can be re-downloaded goes outside it.
 
 ## Secrets
 

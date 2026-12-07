@@ -42,7 +42,7 @@ Public hosts come in through the tunnel to `https://caddy:443`. LAN clients reso
 | --- | --- | --- |
 | `/opt/dockerdata/<service>` | App state for every stack in this repo | Yes, weekly (Prometheus TSDB excluded) |
 | `/mnt/storage/data` | Immich library, files served by filebrowser | Yes, weekly |
-| `/mnt/storage/plexmedia` | Jellyfin, *arr and Navidrome media | No (re-downloadable) |
+| `/mnt/storage/media` | Jellyfin, *arr and Navidrome media | No (re-downloadable) |
 | `secrets/` | All stack env files | Yes, weekly |
 | `~/nightshift/data`, `~/.hermes` | Nightshift runs, Hermes state | **No**: outside every autorestic location |
 
