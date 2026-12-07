@@ -42,7 +42,7 @@ Public hosts come in through the tunnel to `https://caddy:443`. LAN clients reso
 | --- | --- | --- |
 | `/opt/dockerdata/<service>` | App state for every stack in this repo | Yes, weekly (Prometheus TSDB excluded) |
 | `/mnt/storage/data` | Immich library, files served by filebrowser | Yes, weekly |
-| `/mnt/storage/plexmedia` | Jellyfin, *arr and Navidrome media | No (re-downloadable) |
+| `/mnt/storage/media` | Jellyfin, *arr and Navidrome media | No (re-downloadable) |
 | `secrets/` | All stack env files | Yes, weekly |
 | `~/nightshift/data`, `~/.hermes` | Nightshift runs, Hermes state | **No**: outside every autorestic location |
 
@@ -63,7 +63,7 @@ Public hosts come in through the tunnel to `https://caddy:443`. LAN clients reso
 | 11 | A container on `caddy_network` can also go through Caddy: `https://caddy` with a `*.dev` host name gets every internal route, the same as a LAN client. Splitting the network does not close this on its own. | Follows from finding 7: the `*.dev` block accepts any source. Not probed. | Medium | Fixed (1.3): a container asking `https://caddy` for a `*.dev` host gets a reset. |
 | 12 | The host has global IPv6 addresses, and Docker publishes 53, 80 and 443 on `[::]`. Docker-published ports bypass ufw, so only the router's IPv6 firewall keeps Pi-hole from being an open resolver and Caddy from being reachable without the tunnel. | `ss` shows `[::]:53`, `[::]:80`, `[::]:443`. Reachability from outside was not tested. | Verify | Open (3.6, needs a test from outside). |
 | 13 | 12 of the env files in `secrets/` are mode 664 (world-readable); the rest are 600. | `stat` on `secrets/.*.env`. | Low | Fixed (1.5): all env files and their backups are 600. |
-| 14 | `job-agent` drives a headless browser against external job sites as root, sits on `caddy_network`, and serves an unauthenticated dashboard. It is an internal app with a public-app risk profile. | `shm_size: 1gb`, no `user:`, `job-agent:8765` returns 200 from `reel-recipes`. | Medium | Partly. It can no longer be reached from the public sites (3.1). The non-root image is ready in job-application-agent PR #20 (3.4), which waits for a `chown` on the host. |
+| 14 | `job-agent` drives a headless browser against external job sites as root, sits on `caddy_network`, and serves an unauthenticated dashboard. It is an internal app with a public-app risk profile. | `shm_size: 1gb`, no `user:`, `job-agent:8765` returns 200 from `reel-recipes`. | Medium | Fixed. It can no longer be reached from the public sites (3.1), and job-agent runs as uid 1000 since 2026-12-07 (3.4). |
 
 Already in good shape: no forwarded ports, explicit tunnel ingress with a 404 fallback, SSH with keys only on a non-default port, node-exporter bound to docker0, Prometheus on localhost, *arr egress forced through gluetun with health-gated startup, karakeep-chrome isolated on its stack network.
 
@@ -135,7 +135,7 @@ Decided 2026-11-16: Orca is removed as a whole, and Heimdall is replaced by Home
   3. Revoke what the container held: the `gh` device-flow token (GitHub → Settings → Applications), the Claude Code login, and the paired Orca devices. Then delete `/opt/dockerdata/orca`.
   4. Rotate every secret in `secrets/`, starting with the Cloudflare API token. Agents could read them all, so treat them as exposed.
   5. The Orca exclude in `autorestic/.autorestic.yml` goes stale. It is harmless; leave it while the backup system is frozen.
-  - Items 1 and 2 are done: containers, network, the `orca-ade` image and four unused `docker:*-dind` tags are gone (`docker:29.7.2-dind` stays, `nightshift-dind` runs on it). **Items 3 and 4 are open and are Tim's**: revoke the tokens, delete `/opt/dockerdata/orca`, rotate the secrets. The untracked `secrets/.orca.env` is still there; it holds versions and paths, no credentials.
+  - Items 1 and 2 are done: containers, network, the `orca-ade` image and four unused `docker:*-dind` tags are gone (`docker:29.7.2-dind` stays, `nightshift-dind` runs on it). 2026-12-07: the `gh` token was revoked through GitHub's credential-revocation API (it now returns 401), and everything under `/opt/dockerdata/orca` owned by tim is deleted, including the Claude Code credentials file, and `secrets/.orca.env`. **Open and Tim's**: sign the Orca Claude Code session out at claude.ai (the stored refresh token was deleted, not revoked), remove the root-owned rest of `/opt/dockerdata/orca` (`dind/`, `home/.docker`), and rotate the secrets (item 4).
 - [x] **2.2 Remove Beszel and its agent.** node-exporter, cAdvisor and Grafana already cover it. That drops one socket mount and one host-network container.
   - Done. The data directories are left in place: `/opt/dockerdata/beszel_data`, `/opt/dockerdata/beszel_agent_data`, `/mnt/storage/.beszel`.
 - [x] **2.3 Remove GoAccess** unless its per-path and visitor views get used. CrowdSec reads the log either way.
@@ -161,10 +161,11 @@ Decided 2026-11-16: Orca is removed as a whole, and Heimdall is replaced by Home
   - Done in `~/nightshift/compose.yaml` (committed locally on its checked-out branch): `nightshift-web` moved from `caddy_network` to `nightshift_network` (Caddy, blackbox-exporter and the dashboard; `restart-services.sh` creates it, `check.sh` enforces who joins). Both containers keep the read-only `/coding` mount, because the dashboard lists repositories and the loop clones from it, but `/coding/homelab/secrets` is an empty tmpfs. Homepage lost the dashboard's siteMonitor; the blackbox probe covers it.
   - Hermes: no change. Its workloads already run as uid 1000 (finding 5).
   - Open: other repositories' `.env` files (`hermes-agent`, `reel-recipes`, `pr-review-bot`, `job-application-agent`, `annabel-rene-baum`) are still readable under `/coding`. Masking them one file at a time would break the container if one were deleted; step 4.2's deploy checkout, or mounting only the repositories Nightshift works on, is the real fix. Moving either stack under `compose/` and Sysbox are not done.
-- [ ] **3.4 Narrow filebrowser and job-agent** (findings 6 and 14). Read-only on `Immich/` for filebrowser. A non-root `user:` for `job-agent`.
+- [x] **3.4 Narrow filebrowser and job-agent** (findings 6 and 14). Read-only on `Immich/` for filebrowser. A non-root `user:` for `job-agent`.
   - filebrowser: done. `/srv/Immich` is a read-only mount over the read-write `/srv`; a write there fails with "Read-only file system". Immich's own mount is unchanged.
   - job-agent: not done. The image defines no user, and as uid 1000 it fails at start: uv cannot create its cache, and with a writable home `botasaurus_requests` cannot write into `site-packages`. The data directory is owned by root as well. The fix is a `USER` in the app's Dockerfile and a `chown` of `/opt/dockerdata/job-agent`.
   - 2026-12-06: job-application-agent PR #20 adds an `app` user (uid 1000) that owns `/app` and its home. Tested as uid 1000: imports load and `/app/data` is writable. **Order:** `sudo chown -R 1000:1000 /opt/dockerdata/job-agent` first, then merge (the merge moves `:latest`), then recreate job-agent.
+  - 2026-12-07: done. PR #20 merged, `/opt/dockerdata/job-agent` chowned, job-agent recreated; it runs as `app` (uid 1000), the bot comes online and `/app/data` is writable.
 - [ ] **3.5 `no-new-privileges` for every container** (finding 8). One line, `"no-new-privileges": true`, in `/etc/docker/daemon.json`. It needs a daemon restart, so do it with a full `restart-services.sh` pass and check the LinuxServer images, which switch users at startup.
 - [ ] **3.6 Test IPv6 from outside** (finding 12). If 53, 80 or 443 answer on the host's IPv6 address, publish them on the IPv4 address only.
 
@@ -184,10 +185,9 @@ As of 2026-11-16 that is the case: 48 containers run, 23 of them on `caddy_netwo
 ### Left for Tim
 
 - **Rotate every secret in `secrets/`** (2.1 item 4), Cloudflare API token first. Orca agents could read them all until today.
-- **Revoke what Orca held** (2.1 item 3): its `gh` device-flow token, its Claude Code login, and its paired devices.
+- **Revoke what Orca held** (2.1 item 3): only its Claude Code login is left (claude.ai session list). The `gh` token is revoked and the paired-device state is deleted.
 - **Delete the data of removed services** (root-owned, needs sudo): `/opt/dockerdata/orca`, `/opt/dockerdata/heimdall`, `/opt/dockerdata/beszel_data`, `/opt/dockerdata/beszel_agent_data`, `/opt/dockerdata/caddy/goaccess`, `/opt/dockerdata/caddy/geoip`, `/mnt/storage/.beszel`.
-- **3.3**: decide whether the other repositories' `.env` files under `~/coding` need hiding from Nightshift (see 3.3), and push or merge the `~/nightshift` compose change.
-- **3.4**: `sudo chown -R 1000:1000 /opt/dockerdata/job-agent`, then merge job-application-agent PR #20 and recreate job-agent.
+- **3.3**: decide whether the other repositories' `.env` files under `~/coding` need hiding from Nightshift (see 3.3), The `~/nightshift` compose change is merged.
 - **4.4**: Suricata is optional and costs CPU on this host; not started. It needs the port-mirroring answer first.
 
 - **3.5**: `no-new-privileges` in `/etc/docker/daemon.json`, then a daemon restart.

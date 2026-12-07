@@ -10,6 +10,9 @@ services:
     env_file: ./.env
     volumes:
       - ${IMMICH_UPLOAD_LOCATION}:/data
+      # Pre-Immich photo archive (old folders, phone dumps), added in the UI as a
+      # read-only external library with import path /external/archive.
+      - /mnt/storage/data/photos/archive:/external/archive:ro
       - /etc/localtime:/etc/localtime:ro
     environment:
       - DB_HOSTNAME=immich-postgres

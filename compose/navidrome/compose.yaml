@@ -14,8 +14,8 @@ services:
       - ND_PROMETHEUS_ENABLED=true
     volumes:
       - "/opt/dockerdata/navidrome/data:/data"
-      - "/mnt/storage/data/Media/musik/:/music/storage:ro"
-      - "/mnt/storage/plexmedia/music/:/music/torrent:ro"
+      - "/mnt/storage/data/music/:/music/storage:ro"
+      - "/mnt/storage/media/music/:/music/torrent:ro"
       # The image declares VOLUME /music, which left an empty anonymous
       # volume under the two library mounts. A tmpfs takes its place.
       # Compose carries an anonymous volume over on recreate, so the switch

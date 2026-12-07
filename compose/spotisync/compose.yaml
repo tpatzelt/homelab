@@ -20,7 +20,7 @@ services:
       DATA_DIR: /data
     volumes:
       - /opt/dockerdata/spotisync:/data
-      - /mnt/storage/data/Media/musik/dj:/music
+      - /mnt/storage/data/music/dj:/music
     networks:
       - caddy_network
 

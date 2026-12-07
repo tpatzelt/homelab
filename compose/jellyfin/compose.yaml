@@ -23,7 +23,7 @@ services:
     volumes:
       - /opt/dockerdata/jellyfin/config:/config
       - /opt/dockerdata/jellyfin/cache:/cache
-      - /mnt/storage/plexmedia:/media
+      - /mnt/storage/media:/media
     # Enable access to host Intel iGPU for VA-API hardware acceleration
     devices:
       - /dev/dri:/dev/dri

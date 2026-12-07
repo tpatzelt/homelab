@@ -4,6 +4,13 @@ Runbook for rebuilding this homelab from the autorestic/restic backup after a
 drive failure. Read [`README.md`](README.md#backups) for how backups are *made*;
 this file is only about getting data *back*.
 
+**Just need a few files back?** Run `sudo scripts/browse-backup.sh` and browse
+`/mnt/restore/tags/ar:location:my-data/latest/mnt/storage/data/` (or
+`snapshots/<date>/…`) with any file manager; Ctrl-C unmounts. It is read-only
+and refuses to run during the Thursday backup window. Only `/mnt/storage/data`
+is backed up from the storage HDD; `media/` and `software/` (games, ISOs) are
+deliberately not (see the layout table in README).
+
 The backup is a [restic](https://restic.net/) repository at
 `/mnt/backup/restic-backups` on the dedicated 1.8 TB backup HDD (filesystem
 label `backup`), written weekly by `autorestic/autorestic.sh`. Restic snapshots
