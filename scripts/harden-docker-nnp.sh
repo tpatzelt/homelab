@@ -65,7 +65,7 @@ fi
 if pgrep -f 'autorestic|restic (backup|check|forget|prune)' >/dev/null; then
   echo "a backup/restic job is running, try later" >&2; exit 1
 fi
-if ! sed -n '/^  pihole:/,/^  [a-z]/p' "$REPO_ROOT/compose/core/compose.yaml" | grep -q 'no-new-privileges:false'; then
+if ! grep -q 'no-new-privileges:false' < <(sed -n '/^  pihole:/,/^  [a-z]/p' "$REPO_ROOT/compose/core/compose.yaml"); then
   echo "compose/core/compose.yaml has no Pi-hole opt-out; check out a main that has it" >&2
   exit 1
 fi
@@ -160,7 +160,7 @@ docker ps --format '{{.Names}} {{.Status}}' | grep -E 'unhealthy|Restarting' | s
 
 echo
 echo "== Pi-hole DNS"
-if dig @127.0.0.1 +short +time=3 +tries=2 example.com | grep -q .; then
+if grep -q . < <(dig @127.0.0.1 +short +time=3 +tries=2 example.com); then
   echo "   answers"
 else
   echo "   NO ANSWER: check 'docker logs pihole'. Roll back with: sudo $0 --rollback"

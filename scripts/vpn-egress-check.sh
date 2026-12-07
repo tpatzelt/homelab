@@ -158,7 +158,7 @@ else
 fi
 
 VPN_IP=""
-if docker inspect "$PROBE_CONTAINER" --format '{{.State.Running}}' 2>/dev/null | grep -qx true; then
+if [[ "$(docker inspect "$PROBE_CONTAINER" --format '{{.State.Running}}' 2>/dev/null)" == true ]]; then
     VPN_IP=$(container_public_ip "$PROBE_CONTAINER")
     if [ -z "$VPN_IP" ]; then
         if [ "$KILLSWITCH_OK" = "1" ]; then
