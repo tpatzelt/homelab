@@ -17,7 +17,8 @@
 #      or, without a checkout:
 #        curl -fsSL https://raw.githubusercontent.com/tpatzelt/homelab/main/scripts/ipv6-exposure-test.sh | bash -s -- <address>
 #
-# Works with bash on Linux and macOS. Needs nc and curl; dig for the UDP test.
+# Works with bash on Linux and macOS. Needs curl; nc is used if present, and
+# dig (or nslookup) for the UDP test.
 # Exit code 0: nothing reachable. 1: something answered. 2: could not test.
 
 set -uo pipefail
@@ -37,9 +38,20 @@ if [[ -z "$ADDR" || "$ADDR" == -h || "$ADDR" == --help ]]; then
   exit 2
 fi
 
-for tool in nc curl; do
-  command -v "$tool" >/dev/null || { echo "needs $tool" >&2; exit 2; }
-done
+command -v curl >/dev/null || { echo "needs curl" >&2; exit 2; }
+
+# TCP connect test: nc if there is one, else curl's telnet:// scheme, whose
+# time_connect is non-zero only when the connection was established.
+tcp_open() {
+  if command -v nc >/dev/null; then
+    nc -6 -z -w 5 "$ADDR" "$1" >/dev/null 2>&1
+    return
+  fi
+  local t
+  t="$(curl -s -o /dev/null -w '%{time_connect}' --connect-timeout 5 -m 3 \
+        "telnet://[$ADDR]:$1" </dev/null 2>/dev/null || true)"
+  [[ -n "$t" && "$t" != 0 && "$t" != 0.000000 ]]
+}
 
 echo "== this machine's own IPv6 connectivity"
 mine="$(curl -6 -s --max-time 8 https://api64.ipify.org || true)"
@@ -55,7 +67,7 @@ esac
 open=0
 check_tcp() {
   local port="$1" what="$2"
-  if nc -6 -z -w 5 "$ADDR" "$port" >/dev/null 2>&1; then
+  if tcp_open "$port"; then
     echo "   OPEN    tcp/$port  $what"
     open=1
   else
@@ -72,15 +84,19 @@ check_tcp 42222 "SSH (host service, ufw applies)"
 
 echo
 echo "== UDP 53 (open resolver?)"
+answer=""
 if command -v dig >/dev/null; then
-  if dig -6 @"$ADDR" +short +time=3 +tries=1 example.com 2>/dev/null | grep -qE '^[0-9]'; then
-    echo "   OPEN    udp/53  Pi-hole answers DNS queries from the internet"
-    open=1
-  else
-    echo "   closed  udp/53  (no answer)"
-  fi
+  answer="$(dig -6 @"$ADDR" +short +time=3 +tries=1 example.com 2>/dev/null | grep -E '^[0-9]' || true)"
+elif command -v nslookup >/dev/null; then
+  answer="$(nslookup -timeout=3 -retry=1 example.com "$ADDR" 2>/dev/null | awk '/^Address/ && NR>2' || true)"
 else
-  echo "   skipped: no dig here"
+  echo "   skipped: neither dig nor nslookup here"
+fi
+if [[ -n "$answer" ]]; then
+  echo "   OPEN    udp/53  Pi-hole answers DNS queries from the internet"
+  open=1
+elif command -v dig >/dev/null || command -v nslookup >/dev/null; then
+  echo "   closed  udp/53  (no answer)"
 fi
 
 echo
