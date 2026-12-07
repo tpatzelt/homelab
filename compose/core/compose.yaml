@@ -92,6 +92,11 @@ services:
       - NET_ADMIN   # Required for DHCP and network interface management
       - SYS_TIME    # Required for time-based filtering rules
       - SYS_NICE    # Allows setting process priorities for better performance
+    # The daemon sets no-new-privileges for every container (3.5). pihole-FTL
+    # runs as the pihole user and gets its right to bind port 53 from file
+    # capabilities, which no-new-privileges would strip, so Pi-hole opts out.
+    security_opt:
+      - no-new-privileges:false
     networks:
       - caddy_network
 
