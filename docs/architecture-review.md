@@ -135,7 +135,7 @@ Decided 2026-11-16: Orca is removed as a whole, and Heimdall is replaced by Home
   3. Revoke what the container held: the `gh` device-flow token (GitHub → Settings → Applications), the Claude Code login, and the paired Orca devices. Then delete `/opt/dockerdata/orca`.
   4. Rotate every secret in `secrets/`, starting with the Cloudflare API token. Agents could read them all, so treat them as exposed.
   5. The Orca exclude in `autorestic/.autorestic.yml` goes stale. It is harmless; leave it while the backup system is frozen.
-  - Items 1 and 2 are done: containers, network, the `orca-ade` image and four unused `docker:*-dind` tags are gone (`docker:29.7.2-dind` stays, `nightshift-dind` runs on it). 2026-12-07: the `gh` token was revoked through GitHub's credential-revocation API (it now returns 401), and everything under `/opt/dockerdata/orca` owned by tim is deleted, including the Claude Code credentials file, and `secrets/.orca.env`. **Open and Tim's**: sign the Orca Claude Code session out at claude.ai (the stored refresh token was deleted, not revoked), remove the root-owned rest of `/opt/dockerdata/orca` (`dind/`, `home/.docker`), and rotate the secrets (item 4).
+  - Items 1 and 2 are done: containers, network, the `orca-ade` image and four unused `docker:*-dind` tags are gone (`docker:29.7.2-dind` stays, `nightshift-dind` runs on it). 2026-12-07: the `gh` token was revoked through GitHub's credential-revocation API (it now returns 401), and everything under `/opt/dockerdata/orca` owned by tim is deleted, including the Claude Code credentials file, and `secrets/.orca.env`. **Open and Tim's**: sign the Orca Claude Code session out at claude.ai (the stored refresh token was deleted, not revoked), and rotate the secrets (item 4).
 - [x] **2.2 Remove Beszel and its agent.** node-exporter, cAdvisor and Grafana already cover it. That drops one socket mount and one host-network container.
   - Done. The data directories are left in place: `/opt/dockerdata/beszel_data`, `/opt/dockerdata/beszel_agent_data`, `/mnt/storage/.beszel`.
 - [x] **2.3 Remove GoAccess** unless its per-path and visitor views get used. CrowdSec reads the log either way.
@@ -189,7 +189,7 @@ As of 2026-11-16 that is the case: 48 containers run, 23 of them on `caddy_netwo
 
 - **Rotate every secret in `secrets/`** (2.1 item 4), Cloudflare API token first. Orca agents could read them all until today.
 - **Revoke what Orca held** (2.1 item 3): only its Claude Code login is left (claude.ai session list). The `gh` token is revoked and the paired-device state is deleted.
-- **Delete the data of removed services** with `sudo scripts/cleanup-leftovers.sh` (it also removes superseded image tags and old build cache): `/opt/dockerdata/orca`, `/opt/dockerdata/heimdall`, `/opt/dockerdata/beszel_data`, `/opt/dockerdata/beszel_agent_data`, `/opt/dockerdata/caddy/goaccess`, `/opt/dockerdata/caddy/geoip`, `/mnt/storage/.beszel`.
+- ~~Delete the data of removed services~~: done 2026-12-07 with `scripts/cleanup-leftovers.sh`. The six directories are gone (`/mnt/storage/.beszel` already was), and images went from 141 (79.6 GB) to 39 (23.4 GB).
 - **3.3**: decide whether the other repositories' `.env` files under `~/coding` need hiding from Nightshift (see 3.3), The `~/nightshift` compose change is merged.
 - **4.4**: Suricata is optional and costs CPU on this host; not started. It needs the port-mirroring answer first.
 
