@@ -167,7 +167,9 @@ Decided 2026-11-16: Orca is removed as a whole, and Heimdall is replaced by Home
   - 2026-12-06: job-application-agent PR #20 adds an `app` user (uid 1000) that owns `/app` and its home. Tested as uid 1000: imports load and `/app/data` is writable. **Order:** `sudo chown -R 1000:1000 /opt/dockerdata/job-agent` first, then merge (the merge moves `:latest`), then recreate job-agent.
   - 2026-12-07: done. PR #20 merged, `/opt/dockerdata/job-agent` chowned, job-agent recreated; it runs as `app` (uid 1000), the bot comes online and `/app/data` is writable.
 - [ ] **3.5 `no-new-privileges` for every container** (finding 8). One line, `"no-new-privileges": true`, in `/etc/docker/daemon.json`. It needs a daemon restart, so do it with a full `restart-services.sh` pass and check the LinuxServer images, which switch users at startup.
+  - 2026-12-07: ready to run as `sudo scripts/harden-docker-nnp.sh` (rollback: `--rollback`). Tested in a throwaway dind: the daemon default reaches only containers created after it (a daemon or container restart is not enough), so the script recreates everything, including Nightshift and Hermes. A per-container `no-new-privileges:false` overrides it. Pi-hole needs that: pihole-FTL runs as uid 1000 and binds port 53 through file capabilities, which no-new-privileges strips. A scan of every container found no other non-root process holding capabilities. Hermes drops privileges through s6 as root, and Nightshift's jails already set it themselves. Its inner dockerd starts containers normally under it.
 - [ ] **3.6 Test IPv6 from outside** (finding 12). If 53, 80 or 443 answer on the host's IPv6 address, publish them on the IPv4 address only.
+  - 2026-12-07: `scripts/ipv6-exposure-test.sh --print` on the host gives the address; run the script with it from a machine outside the LAN (a phone hotspot). It tests tcp 53/80/443/42222 and DNS over udp/53.
 
 ### Phase 4: keep it easy (optional)
 
@@ -186,12 +188,12 @@ As of 2026-11-16 that is the case: 48 containers run, 23 of them on `caddy_netwo
 
 - **Rotate every secret in `secrets/`** (2.1 item 4), Cloudflare API token first. Orca agents could read them all until today.
 - **Revoke what Orca held** (2.1 item 3): only its Claude Code login is left (claude.ai session list). The `gh` token is revoked and the paired-device state is deleted.
-- **Delete the data of removed services** (root-owned, needs sudo): `/opt/dockerdata/orca`, `/opt/dockerdata/heimdall`, `/opt/dockerdata/beszel_data`, `/opt/dockerdata/beszel_agent_data`, `/opt/dockerdata/caddy/goaccess`, `/opt/dockerdata/caddy/geoip`, `/mnt/storage/.beszel`.
+- **Delete the data of removed services** with `sudo scripts/cleanup-leftovers.sh` (it also removes superseded image tags and old build cache): `/opt/dockerdata/orca`, `/opt/dockerdata/heimdall`, `/opt/dockerdata/beszel_data`, `/opt/dockerdata/beszel_agent_data`, `/opt/dockerdata/caddy/goaccess`, `/opt/dockerdata/caddy/geoip`, `/mnt/storage/.beszel`.
 - **3.3**: decide whether the other repositories' `.env` files under `~/coding` need hiding from Nightshift (see 3.3), The `~/nightshift` compose change is merged.
 - **4.4**: Suricata is optional and costs CPU on this host; not started. It needs the port-mirroring answer first.
 
-- **3.5**: `no-new-privileges` in `/etc/docker/daemon.json`, then a daemon restart.
-- **3.6**: the IPv6 test from outside.
+- **3.5**: `sudo scripts/harden-docker-nnp.sh` (needs a clean `main` checkout and an idle Nightshift).
+- **3.6**: `scripts/ipv6-exposure-test.sh <address>` from outside the network.
 - **Confirm from a laptop and a phone** that the `*.dev` sites open (1.3), that `home.dev` shows the tiles, and that Dozzle shows logs after its login.
 
 Out of scope on purpose: the autorestic config and schedule, and an offsite copy (the backup system is frozen).
