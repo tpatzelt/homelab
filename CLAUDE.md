@@ -46,12 +46,12 @@ docker compose -f compose/<name>/compose.yaml config
   - Every Caddy upstream needs a probe with the same `host:port`: in the `blackbox` job for internal services, in `blackbox-public` for anything on `public_network`.
   - node-exporter runs on the host network but listens on `172.17.0.1:9100` only. Prometheus listens on `127.0.0.1:9090` only (it takes Claude Code's OTLP pushes there).
   - Thursdays ~03:00 UTC show every service down for a moment: that is the backup, not an outage.
-- **arr** — **parked since 2026-11-21 (VPN subscription ended); do not restart.** `scripts/arr-stack.sh down|up|status` is the only switch.
+- **arr** and **seerr** — **parked (arr since 2026-11-21, the VPN subscription ended; seerr since 2026-12-07); do not restart.** `scripts/arr-stack.sh down|up|status` is the only switch and moves both. Jellyfin is separate and stays up.
   - Every service attached to gluetun must keep `depends_on: gluetun: condition: service_healthy`. It is anti-leak config. gluetun's control server stays on `127.0.0.1:8000`, and gluetun publishes no host ports.
   - Changing gluetun's environment means one `up -d` of the whole arr stack, then confirm the six apps answer and `scripts/vpn-egress-check.sh` passes.
 - **cloudflared** — the only way in from the internet (no forwarded ports). It proxies to `https://caddy:443` so tunnelled traffic passes CrowdSec. It has no `.env`.
 - **homeassistant** — `network_mode: host`, reached as `host.docker.internal:8123`. Its reverse-proxy trust lives in `/opt/dockerdata/homeassistant/.storage/http`, not YAML.
-- **immich**, **jellyfin**, **navidrome**, **filebrowser**, **seerr**, **vaultwarden**, **utilities**, **spotisync**, **job-agent** — internal stacks on `caddy_network`. filebrowser sees all of `/mnt/storage`, with `data/photos/immich/` and `backups/` read-only. job-agent runs as uid 1000 and owns `/opt/dockerdata/job-agent`.
+- **immich**, **jellyfin**, **navidrome**, **filebrowser**, **vaultwarden**, **utilities**, **spotisync**, **job-agent** — internal stacks on `caddy_network`. filebrowser sees all of `/mnt/storage`, with `data/photos/immich/` and `backups/` read-only. job-agent runs as uid 1000 and owns `/opt/dockerdata/job-agent`.
 - **annabel-rene**, **birthday-bash**, **pendel**, **bikes**, **reel-recipes** — the public sites, on `public_network` only. Do not recreate `bikes` casually: it rebuilds its site before it listens (up to half an hour offline).
 - **isponsorblocktv** — outbound only, no route or probe; paired by a one-off `run --rm isponsorblocktv --setup`.
 - Outside this repo: Nightshift (`~/nightshift`, its `/coding` mount masks `homelab/secrets`) and Hermes (`~/coding/hermes-agent`).

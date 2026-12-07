@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # Park or revive the *arr stack (gluetun + qbittorrent/sonarr/radarr/lidarr/
-# bazarr/prowlarr + exportarr) together with everything that watches it.
+# bazarr/prowlarr + exportarr), the seerr stack that feeds it requests, and
+# everything that watches them. Jellyfin is not part of it and keeps running.
 #
 #   scripts/arr-stack.sh down     stop it and silence its monitoring
 #   scripts/arr-stack.sh up       start it and turn its monitoring back on
@@ -16,13 +17,14 @@
 #      goes red once the pings stop. Paused through the API when
 #      HEALTHCHECKS_API_KEY is set in secrets/.vpn-egress.env, otherwise pause
 #      it by hand in the Healthchecks.io UI. On `up` the first ping resumes it.
-#   3. Grafana's "Service down" rule fires for the six blackbox probes
-#      (label stack=arr) and
+#   3. Grafana's "Service down" rule fires for the seven blackbox probes
+#      (label stack=arr, seerr included) and
 #   4. "Metrics target down" fires for the three exportarr targets (job=arr).
 #      Both are muted by Grafana silences tagged with SILENCE_TAG, and expired
 #      on `up`. Nothing in the tracked alerting config changes.
 #
-# The parked state is the gitignored marker compose/arr/.disabled, so parking
+# The parked state is the gitignored marker compose/arr/.disabled (and
+# compose/seerr/.disabled), so parking
 # leaves the tree clean and restart-services.sh still deploys. That script
 # skips any stack with a .disabled marker; without the skip a full redeploy
 # would wait on gluetun forever.
@@ -32,6 +34,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$REPO_ROOT/compose/arr/compose.yaml"
 MARKER="$REPO_ROOT/compose/arr/.disabled"
+SEERR_COMPOSE_FILE="$REPO_ROOT/compose/seerr/compose.yaml"
+SEERR_MARKER="$REPO_ROOT/compose/seerr/.disabled"
 EGRESS_SCRIPT="$REPO_ROOT/scripts/vpn-egress-check.sh"
 EGRESS_ENV="$REPO_ROOT/secrets/.vpn-egress.env"
 MONITORING_ENV="$REPO_ROOT/secrets/.monitoring.env"
@@ -128,7 +132,7 @@ cron_enable() {
 }
 
 cron_state() {
-  if crontab -l 2>/dev/null | grep -qE "^[^#].*${EGRESS_SCRIPT}"; then echo on; else echo off; fi
+  if grep -qE "^[^#].*${EGRESS_SCRIPT}" < <(crontab -l 2>/dev/null); then echo on; else echo off; fi
 }
 
 # --- Healthchecks.io -----------------------------------------------------------
@@ -158,6 +162,9 @@ cmd_down() {
   log "stopping the arr stack"
   docker compose -f "$COMPOSE_FILE" down
   touch "$MARKER"
+  log "stopping seerr"
+  docker compose -f "$SEERR_COMPOSE_FILE" down
+  touch "$SEERR_MARKER"
   cron_disable
   hc_pause
   silence_alerts
@@ -172,6 +179,9 @@ cmd_up() {
     exit 1
   fi
   rm -f "$MARKER"
+  log "starting seerr"
+  docker compose -f "$SEERR_COMPOSE_FILE" up -d
+  rm -f "$SEERR_MARKER"
   log "running the VPN leak check once (its ping also resumes the Healthchecks.io check)"
   if ! "$EGRESS_SCRIPT"; then
     echo "leak check FAILED: stack left running, monitoring left silenced. Investigate before trusting it." >&2
@@ -188,6 +198,8 @@ cmd_status() {
   echo "silences:     $(our_silences 2>/dev/null | wc -l) active"
   echo "containers:"
   docker compose -f "$COMPOSE_FILE" ps -a --format '  {{.Name}}\t{{.State}}\t{{.Status}}'
+  docker compose -f "$SEERR_COMPOSE_FILE" ps -a --format '  {{.Name}}\t{{.State}}\t{{.Status}}'
+  echo "seerr marker: $([[ -f "$SEERR_MARKER" ]] && echo parked || echo "absent (active)")"
 }
 
 case "${1:-}" in

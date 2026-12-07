@@ -79,7 +79,7 @@ OLD_IMAGES=()
 LOCAL_ONLY=()
 while read -r id ref; do
   # Skip anything a container uses.
-  printf '%s\n' "${USED_IDS[@]}" | grep -q "^sha256:${id}" && continue
+  grep -q "^sha256:${id}" < <(printf '%s\n' "${USED_IDS[@]}") && continue
   repo="${ref%:*}"
   digests="$(docker image inspect -f '{{len .RepoDigests}}' "$ref" 2>/dev/null || echo 0)"
   if [[ "$digests" -eq 0 ]]; then
