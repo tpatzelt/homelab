@@ -30,7 +30,7 @@ public ones on `*.example.com` via a Cloudflare Tunnel.
 | **immich** | Immich | `immich.dev.example.com` | Photo/video backup |
 | **navidrome** | Navidrome | `navidrome.dev.example.com` | Music streaming (Subsonic API) |
 | **spotisync** | spotisync | `spotisync.dev.example.com` | Watches Spotify playlists, downloads new tracks into `dj/<playlist>/` ([app repo](https://github.com/tpatzelt/spotisync)) |
-| **filebrowser** | File Browser | `filebrowser.dev.example.com` | Web file manager for `/mnt/storage/data` |
+| **filebrowser** | File Browser | `filebrowser.dev.example.com` | Web file manager for all of `/mnt/storage` |
 | **vaultwarden** | Vaultwarden | `vaultwarden.dev.example.com` | Password manager (Bitwarden-compatible) |
 | **utilities** | Karakeep | `karakeep.dev.example.com` | Bookmark manager (+ Meilisearch, Chrome) |
 | | ip-tracker | `iptracker.dev.example.com` | Public-IP change tracker |

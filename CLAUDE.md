@@ -51,7 +51,7 @@ docker compose -f compose/<name>/compose.yaml config
   - Changing gluetun's environment means one `up -d` of the whole arr stack, then confirm the six apps answer and `scripts/vpn-egress-check.sh` passes.
 - **cloudflared** — the only way in from the internet (no forwarded ports). It proxies to `https://caddy:443` so tunnelled traffic passes CrowdSec. It has no `.env`.
 - **homeassistant** — `network_mode: host`, reached as `host.docker.internal:8123`. Its reverse-proxy trust lives in `/opt/dockerdata/homeassistant/.storage/http`, not YAML.
-- **immich**, **jellyfin**, **navidrome**, **filebrowser**, **seerr**, **vaultwarden**, **utilities**, **spotisync**, **job-agent** — internal stacks on `caddy_network`. filebrowser sees `photos/immich/` read-only. job-agent runs as uid 1000 and owns `/opt/dockerdata/job-agent`.
+- **immich**, **jellyfin**, **navidrome**, **filebrowser**, **seerr**, **vaultwarden**, **utilities**, **spotisync**, **job-agent** — internal stacks on `caddy_network`. filebrowser sees all of `/mnt/storage`, with `data/photos/immich/` and `backups/` read-only. job-agent runs as uid 1000 and owns `/opt/dockerdata/job-agent`.
 - **annabel-rene**, **birthday-bash**, **pendel**, **bikes**, **reel-recipes** — the public sites, on `public_network` only. Do not recreate `bikes` casually: it rebuilds its site before it listens (up to half an hour offline).
 - **isponsorblocktv** — outbound only, no route or probe; paired by a one-off `run --rm isponsorblocktv --setup`.
 - Outside this repo: Nightshift (`~/nightshift`, its `/coding` mount masks `homelab/secrets`) and Hermes (`~/coding/hermes-agent`).
