@@ -62,7 +62,10 @@ dow=$(date -u +%u); hm=$(date -u +%H%M)
 if [[ "$dow" == 4 && "$hm" -ge 0230 && "$hm" -lt 0700 ]]; then
   echo "weekly backup window (Thu 02:30-07:00 UTC), try later" >&2; exit 1
 fi
-if pgrep -f 'autorestic|restic (backup|check|forget|prune)' >/dev/null; then
+# Match process names, not any command line that mentions them (a shell
+# waiting on the backup would otherwise count as the backup).
+if pgrep -x restic >/dev/null || pgrep -x autorestic >/dev/null ||
+   pgrep -f '^(/usr)?(/bin/)?(ba)?sh [^ ]*autorestic\.sh' >/dev/null; then
   echo "a backup/restic job is running, try later" >&2; exit 1
 fi
 if ! grep -q 'no-new-privileges:false' < <(sed -n '/^  pihole:/,/^  [a-z]/p' "$REPO_ROOT/compose/core/compose.yaml"); then
